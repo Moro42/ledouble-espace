@@ -3173,8 +3173,8 @@ function rendreArgent(A,R,caHT,joursV,tva){
   function kpi(t,v,s,c){ return '<div class="kpi"><span>'+t+'</span><b class="num"'+(c?' style="color:'+c+'"':'')+'>'+v+'</b><small>'+(s||'&nbsp;')+'</small></div>'; }
   var h='<div class="grid kpis" style="margin-bottom:12px">'+
     kpi('Rentré (ventes)',eur(R.ca),'espèces '+eur(R.cash)+' · carte '+eur(R.carte))+
-    kpi('Sorti',eur(A.sorti),'tout compris')+
-    kpi('Reste',(reste>=0?'+':'')+eur(reste),(A.aPayer?'dont '+eur(A.aPayer)+' de salaires à payer · ':'')+(N.fixes.total?'après charges fixes':'charges fixes pas encore notées'),reste>=0?'var(--ok)':'var(--danger)')+
+    kpi('Sorti',eur(A.sorti),'tout compris'+(A.aPayer?' · dont '+eur(A.aPayer)+' de salaires encore à verser':''))+
+    kpi('Reste',(reste>=0?'+':'')+eur(reste),(N.fixes.total?'après charges fixes':'charges fixes pas encore notées'),reste>=0?'var(--ok)':'var(--danger)')+
     kpi('Food cost réel',fc!=null?fc.toFixed(1).replace('.',',')+' %':'—','marchandises ÷ ventes · cible 28 à 33 %',fc!=null&&fc>33?'var(--warn)':'var(--ok)')+'</div>';
   NATURES.forEach(function(x){ var n=N[x.k]; var srcs={}; n.lignes.forEach(function(l){ srcs[l.src]=1; });
     var vide=!n.lignes.length;
