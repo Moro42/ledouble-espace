@@ -2373,7 +2373,7 @@ function ouvrirVerification(f,piece,factureId){
       '<div class="grid three"><label class="f">Total HT<input class="in num" data-fk="totalHT" value="'+f.totalHT+'"></label><label class="f">Total TVA<input class="in num" data-fk="totalTVA" value="'+f.totalTVA+'"></label><label class="f">Total TTC<input class="in num" data-fk="totalTTC" value="'+f.totalTTC+'"></label></div>'+
       (f.remarques?'<p class="note">Remarque de l’IA : '+esc(f.remarques)+'</p>':'')+
       '<div class="card" id="faCtrl"></div>'+
-      '<label class="switch"><input type="checkbox" id="faStock" checked> Ajouter au stock les lignes reliées à un produit</label>'+
+      '<label class="switch"><input type="checkbox" id="faStock"> Ajouter au stock les lignes reliées à un produit</label>'+
       '<div class="inline"><button class="btn prim" id="faValider">Valider la facture</button><button class="btn sec" id="faAnnuler">Annuler</button></div></div></div>';
     $('faVerif').innerHTML=h; $('faVerif').className='card'; $('faVerif').scrollIntoView({behavior:'smooth'});
     function lire(){

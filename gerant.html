@@ -1048,9 +1048,9 @@ function remetQ(k,v){ var el=document.querySelector('[data-q="'+k+'"]'); if(el&&
 function vueLivraison(){
   chargerStock(function(){
     chargerRelais().then(function(){
-      $('vue').innerHTML='<button class="back" data-go="accueil">‹ Accueil</button><h2>Livraison</h2><p class="sub">La marchandise est arrivée ? Prends la facture en photo : tout s’ajoute au stock.</p>'+
-        '<div class="tiles"><label class="tile main" style="cursor:pointer;min-height:150px"><b>📷 Photo de la facture</b><span>Lecture automatique, puis tu confirmes</span><input type="file" id="livPhoto" accept="image/*" capture="environment" style="display:none"></label>'+
-        '<button class="tile" data-liv="manuel" style="min-height:150px"><b>Saisie manuelle</b><span>Sans facture, sans fournisseur</span></button></div><p class="sub" id="livEtat" style="margin-top:14px"></p>';
+      $('vue').innerHTML='<button class="back" data-go="accueil">‹ Accueil</button><h2>Livraison</h2><p class="sub">La marchandise est arrivée ? Prends la facture en photo : elle est envoyée au propriétaire.</p>'+
+        '<div class="tiles"><label class="tile main" style="cursor:pointer;min-height:150px"><b>📷 Photo de la facture</b><span>Lecture automatique, envoyée au propriétaire</span><input type="file" id="livPhoto" accept="image/*" capture="environment" style="display:none"></label>'+
+        '<button class="tile" data-liv="manuel" style="min-height:150px"><b>Saisie manuelle</b><span>Pour ajouter au stock à la main</span></button></div><p class="sub" id="livEtat" style="margin-top:14px"></p>';
       $('vue').onclick=function(ev){ var b=ev.target.closest('[data-liv]'); if(b) livraisonManuelle(); };
     });
   });
@@ -1093,7 +1093,7 @@ function confirmerLivraison(d,factureId){
   var h='<button class="back" data-go="livraison">‹ Retour</button><h2>Livraison lue</h2><p class="sub">'+(four?esc(four)+' · ':'')+'vérifie les quantités reçues</p><div class="card">'+
     lignes.map(function(l,i){ return '<div class="cline st-line'+(l.doute?' doute':'')+'"><span><b>'+esc(l.nomProduit)+'</b>'+(l.produit?'':' <span class="nouveau">nouveau</span>')+'<br><span class="sub">'+(l.doute?'À vérifier : combien de '+esc(l.unite)+' reçu(e)s ? (facture : '+esc(l.facture)+')':esc(l.designation))+'</span></span><div class="step"><button data-m="l'+i+'">−</button><input inputmode="decimal" data-q="l'+i+'" value="'+(l.qte||0)+'"><button data-p="l'+i+'">+</button></div><span class="t">'+esc(l.unite||'')+'</span></div>'; }).join('')+
     (lignes.length?'':'<p class="sub" style="margin:0">Aucune ligne lisible sur cette photo.</p>')+'</div>'+
-    '<button class="btn prim" id="livOk" style="margin-top:14px;min-height:64px">C’est bon · ajouter au stock</button><label class="btn sec" style="margin-top:10px;display:block;cursor:pointer">Reprendre la photo<input type="file" id="livPhoto" accept="image/*" capture="environment" style="display:none"></label><p class="sub" id="livEtat"></p>';
+    '<button class="btn prim" id="livOk" style="margin-top:14px;min-height:64px">C’est bon · envoyer la facture</button><label class="btn sec" style="margin-top:10px;display:block;cursor:pointer">Reprendre la photo<input type="file" id="livPhoto" accept="image/*" capture="environment" style="display:none"></label><p class="sub" id="livEtat"></p>';
   $('vue').innerHTML=h;
   $('vue').onclick=function(ev){
     var b=ev.target.closest('button'); if(!b) return;
@@ -1111,12 +1111,14 @@ function confirmerLivraison(d,factureId){
     var fId=four?('f'+normN(four).replace(/ /g,'-').slice(0,30)):null;
     var fNouveau=four&&!STOCKCFG.fournisseurs.some(function(f){ return f.id===fId||normN(f.nom)===normN(four); })?{id:fId,nom:four,cree:'livraison'}:null;
     var fConnu=four?STOCKCFG.fournisseurs.filter(function(f){ return normN(f.nom)===normN(four); })[0]:null;
+    // demande de Hicham (02/12/2026) : une facture photographiée ne s'ajoute plus au stock (trop d'erreurs de lecture) ;
+    // les quantités confirmées restent sur la facture (recu) ; le stock s'ajoute à la main (Saisie manuelle)
     completerStockCfg(nouveaux,fNouveau).then(function(){
-      return lg.length?db.collection('stock_mvts').add({type:'reception',fournisseur:fConnu?fConnu.id:fId,lignes:lg,note:'Facture photographiée',facture:factureId,jour:jour(),h:hhmm(),tsClient:Date.now(),par:GERANT}):null;
+      return null;
     }).then(function(mv){
-      var f=JSON.parse(JSON.stringify(d)); f.statut='a_verifier'; f.jour=jour(); f.h=hhmm(); f.tsClient=Date.now(); f.par=GERANT; f.piece=true; f.mois=String(d.date||jour()).slice(0,7); f.stockMvt=mv?mv.id:null; f.source='ia';
+      var f=JSON.parse(JSON.stringify(d)); f.statut='a_verifier'; f.jour=jour(); f.h=hhmm(); f.tsClient=Date.now(); f.par=GERANT; f.piece=true; f.mois=String(d.date||jour()).slice(0,7); f.stockMvt=null; f.recu=lg; f.source='ia';
       return db.collection('factures').doc(factureId).set(f);
-    }).then(function(){ toast('Livraison ajoutée au stock'); vueStock(); })
+    }).then(function(){ toast('Facture envoyée au propriétaire'); $('vue').onclick=null; accueil(); })
       .catch(function(e){ b.disabled=false; alert('Enregistrement impossible ('+(e.code||e.message)+')'); });
   };
 }
