@@ -1873,7 +1873,8 @@ function chronologieStock(evs,mvts,R,ratios){
   var items=[];
   evs.forEach(function(x){ if(x.type==='vente'&&!ann[x.id]) items.push({ts:x.tsClient||0,jour:x.jour,t:'vente',x:x}); });
   mvtsSansAnnules(mvts).forEach(function(m){ if(['consommation','inventaire','reception','perte','reste_soir','repas'].indexOf(m.type)>=0) items.push({ts:m.tsClient||0,jour:m.jour,t:m.type,m:m}); });
-  items.sort(function(a,b){ return a.ts-b.ts; });
+  // jour par jour, puis par heure : un mouvement noté en retard (ex. livraison d'hier saisie ce matin) ne coupe plus la journée en deux
+  items.sort(function(a,b){ return a.jour<b.jour?-1:a.jour>b.jour?1:a.ts-b.ts; });
   var suivi={};   // produit → instant où son suivi au comptoir commence
   // le suivi commence au début du jour de la première sortie (même si elle est notée le soir) : les ventes de ce jour-là comptent
   items.forEach(function(it){ if(it.t==='consommation'||it.t==='inventaire') (it.m.lignes||[]).forEach(function(l){ if(suivi[l.produit]==null) suivi[l.produit]=new Date(it.jour+'T00:00:00').getTime(); }); });
