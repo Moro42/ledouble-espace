@@ -3039,7 +3039,7 @@ function donneesMois(mois){
     var evs=r[0].docs.map(function(d){return d.data()}).filter(function(x){return x.type!=='test'});
     var pv=r[3].exists?r[3].data():{};
     return {evs:evs,o:{mois:mois,evs:evs,factures:r[1].docs.map(function(d){ var o=d.data(); o.__id=d.id; return o; }),pointages:r[2].docs.map(function(d){var o=d.data();o.__id=d.id;return o}),
-      prive:pv.membres||{},paieMois:pv.paiementsMois||{},membres:r[5].exists?(r[5].data().membres||[]):[],depenses:(r[4]||[]).slice(),fixes:FIN.charges}};
+      prive:pv.membres||{},paieMois:pv.paiementsMois||{},moisClos:pv.moisClos||[],membres:r[5].exists?(r[5].data().membres||[]):[],depenses:(r[4]||[]).slice(),fixes:FIN.charges}};
   });
 }
 function rendreResultat(){
@@ -3104,7 +3104,9 @@ var NATURE_SORTIE={'baguettes':'marchandises','viande':'marchandises','boissons'
 var NATURE_DEPENSE={'courses magasin':'marchandises','emballages':'emballages','entretien':'emballages','salaire':'personnel'};
 function natureTexte(t){ var n=norm(t); if(/salaire|avance|paie/.test(n)) return 'personnel'; if(/emballage|sac|serviette|entretien|nettoy|poubelle/.test(n)) return 'emballages'; if(/boisson|baguette|pain|viande|frite|legume|sauce|fromage|cheddar|course|canette|coca|eau|oeuf|salade|tomate|oignon/.test(n)) return 'marchandises'; return null; }
 // à qui revient une avance ou un salaire : le prénom écrit dans le motif ou la note
-function membreDuTexte(t,membres){ var n=' '+norm(t)+' '; for(var i=0;i<membres.length;i++){ var p=norm(membres[i].nom).split(' ')[0]; if(p&&n.indexOf(' '+p+' ')>=0) return membres[i]; } return null; }
+function membreDuTexte(t,membres){ var n=' '+norm(t)+' '; for(var i=0;i<membres.length;i++){ var p=norm(membres[i].nom).split(' ')[0]; if(p&&n.indexOf(' '+p+' ')>=0) return membres[i]; }
+  // prénom collé à d'autres lettres (ex. « Mattheoleplusbeau ») : reconnu seulement pour les prénoms d'au moins 5 lettres (« Ali » ne doit pas reconnaître « alimentation »)
+  for(var j=0;j<membres.length;j++){ var q=norm(membres[j].nom).split(' ')[0]; if(q&&q.length>=5&&n.indexOf(' '+q)>=0) return membres[j]; } return null; }
 function argentDuMois(o){
   var N={}; NATURES.forEach(function(x){ N[x.k]={total:0,lignes:[]}; });
   function ajoute(k,l){ N[k].total+=l.montant; N[k].lignes.push(l); }
@@ -3153,13 +3155,17 @@ function argentDuMois(o){
   var minParM={}, coutParM={}; Object.keys(parMJ).forEach(function(k){ var id=k.split('|')[0], mb=membres.filter(function(z){return z.id===id})[0], x=intervalles(selonPause(parMJ[k],mb),k.split('|')[1]<jour()); minParM[id]=(minParM[id]||0)+x.min; coutParM[id]=(coutParM[id]||0)+coutMinutes(x.min,mb,k.split('|')[1]); });
   var jvM=joursDeVente(o.evs).filter(function(j){ return j.slice(0,7)===o.mois; });
   membres.forEach(function(m){ if(!m.office||!m.actif) return; var mn=(m.heuresDecl||0)*60; minParM[m.id]=jvM.length*mn; coutParM[m.id]=jvM.reduce(function(t,d){ return t+coutMinutes(mn,m,d); },0); });
+  // mois clôturé (config/equipe_prive.moisClos) : tout le monde est payé, le coût du personnel = ce qui a été payé
+  var clos=(o.moisClos||[]).indexOf(o.mois)>=0;
   var paie=[], aPayer=0, nbJM=new Date(parseInt(o.mois.slice(0,4),10),parseInt(o.mois.slice(5,7),10),0).getDate(), jEcoules=o.mois<jour().slice(0,7)?nbJM:(o.mois>jour().slice(0,7)?0:parseInt(jour().slice(8,10),10));
   membres.forEach(function(m){ if(!m.actif||m.role==='proprietaire') return;
     if(m.mensuel){ var cm=Math.round(m.mensuel*jEcoules/nbJM), pm=paye[m.id]||0, dm=eur(m.mensuel)+' par mois · '+jEcoules+' jours sur '+nbJM;
+      if(clos){ cm=pm; dm+=' · mois clôturé : coût = payé'; }
       paie.push({id:m.id,nom:m.nom,role:m.role,min:1,office:false,cout:cm,paye:pm,det:dm}); aPayer+=Math.max(0,cm-pm);
       if(cm) ajoute('personnel',{src:'heures',montant:cm,txt:m.nom+' : '+dm+' · payé '+eur(pm)+(cm>pm?' · à payer '+eur(cm-pm):'')}); return; }
     var mn=minParM[m.id]||0, cout=Math.round(coutParM[m.id]||0), py=paye[m.id]||0;
     var det=(Math.round(mn/6)/10).toString().replace('.',',')+' h'+(m.palierH&&m.palierTarif?' (palier '+String(m.palierH).replace('.',',')+' h à '+eur(m.palierTarif)+', puis '+eur(m.coutHoraire)+')':' × '+eur(m.coutHoraire))+((m.tarifs||[]).length?' puis '+m.tarifs.slice().sort(function(a,b){return String(a.depuis).localeCompare(String(b.depuis));}).map(function(r){ return eur(r.coutHoraire)+' dès le '+String(r.depuis).slice(8,10)+'/'+String(r.depuis).slice(5,7); }).join(', '):'')+(m.office?' déclarées sur '+jvM.length+' jours d’ouverture':'')+(m.fixeJour?' + '+eur(m.fixeJour)+' en espèces par jour':'');
+    if(clos){ cout=py; det+=' · mois clôturé : coût = payé'; }
     paie.push({id:m.id,nom:m.nom,role:m.role,min:mn,office:!!m.office,cout:cout,paye:py,det:det}); aPayer+=Math.max(0,cout-py);
     if(cout) ajoute('personnel',{src:'heures',montant:cout,txt:m.nom+' : '+det+' · payé '+eur(py)+(cout>py?' · à payer '+eur(cout-py):'')});
   });
