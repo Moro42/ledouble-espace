@@ -3039,7 +3039,7 @@ function donneesMois(mois){
     var evs=r[0].docs.map(function(d){return d.data()}).filter(function(x){return x.type!=='test'});
     var pv=r[3].exists?r[3].data():{};
     return {evs:evs,o:{mois:mois,evs:evs,factures:r[1].docs.map(function(d){ var o=d.data(); o.__id=d.id; return o; }),pointages:r[2].docs.map(function(d){var o=d.data();o.__id=d.id;return o}),
-      prive:pv.membres||{},paieMois:pv.paiementsMois||{},moisClos:pv.moisClos||[],membres:r[5].exists?(r[5].data().membres||[]):[],depenses:(r[4]||[]).slice(),fixes:FIN.charges}};
+      prive:pv.membres||{},paieMois:pv.paiementsMois||{},paieMembre:pv.paiementsMembre||{},moisClos:pv.moisClos||[],membres:r[5].exists?(r[5].data().membres||[]):[],depenses:(r[4]||[]).slice(),fixes:FIN.charges}};
   });
 }
 function rendreResultat(){
@@ -3124,11 +3124,12 @@ function argentDuMois(o){
   var payes=facts.filter(function(f){ return f.payeCaisse; });
   var pris={};
   function payeParSortie(x){ for(var i=0;i<payes.length;i++){ var p=payes[i].payeCaisse; if(p.jour===x.jour&&p.montant===x.montant&&(p.h||'')===(x.h||'')&&!pris[payes[i].__id]){ pris[payes[i].__id]=1; return payes[i]; } } return null; }
-  var avancesInfo=[], paiements=[], paye={}, paieMois=o.paieMois||{};
+  var avancesInfo=[], paiements=[], paye={}, paieMois=o.paieMois||{}, paieMembre=o.paieMembre||{};
   // un paiement de personnel : rangé dans le mois choisi (par défaut celui où l'argent est sorti) ;
   // au nom d'un membre de l'équipe → « déjà payé » (son coût est compté par ses heures) ; sans nom (ex. femme de ménage) → compté tel quel
   function personnel(src,montant,txt,j,extra,cle){
-    var m=membreDuTexte(txt,membres), mp=paieMois[cle]||String(j).slice(0,7);
+    // paiement rattaché à la main à une personne (config/equipe_prive.paiementsMembre[cle] = id du membre), sinon reconnu par le prénom
+    var m=(paieMembre[cle]&&membres.filter(function(x){ return x.id===paieMembre[cle]; })[0])||membreDuTexte(txt,membres), mp=paieMois[cle]||String(j).slice(0,7);
     paiements.push({cle:cle,src:src,montant:montant,txt:txt,jour:j,id:m?m.id:null,nom:m?m.nom:null,mois:mp});
     if(mp!==o.mois) return;
     if(m){ paye[m.id]=(paye[m.id]||0)+montant; return; }
